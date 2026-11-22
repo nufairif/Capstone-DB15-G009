@@ -13,7 +13,7 @@ try:
 
     env_file = ROOT_DIR / ".env"
     if env_file.exists():
-        load_dotenv(env_file)
+        load_dotenv(env_file, override=True)
 except ImportError:
     pass
 

@@ -1,6 +1,7 @@
+import json
 import sqlite3
 from config import DB_PATH, SCHEMA_PATH
-from services.auth_service import hash_password
+from services.auth_service import DEFAULT_ROLE_PERMISSIONS, hash_password
 
 
 def get_db_connection() -> sqlite3.Connection:
@@ -18,6 +19,34 @@ def init_db_and_seed():
         conn.executescript(f.read())
 
     cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) as cnt FROM roles")
+    if cur.fetchone()["cnt"] == 0:
+        roles_seed = [
+            (
+                "Super Admin",
+                "Akses penuh seluruh modul, manajemen pengguna, dan hak akses role",
+                json.dumps(DEFAULT_ROLE_PERMISSIONS["Super Admin"]),
+                1,
+            ),
+            (
+                "CS & Order Specialist",
+                "Mengelola chat pelanggan, ekstraksi order, daftar pesanan, dan data pelanggan",
+                json.dumps(DEFAULT_ROLE_PERMISSIONS["CS & Order Specialist"]),
+                1,
+            ),
+            (
+                "Production Lead",
+                "Memantau antrean produksi bordir dan memperbarui progres status pesanan",
+                json.dumps(DEFAULT_ROLE_PERMISSIONS["Production Lead"]),
+                1,
+            ),
+        ]
+        cur.executemany(
+            "INSERT INTO roles (name, description, permissions_json, is_system) VALUES (?, ?, ?, ?)",
+            roles_seed,
+        )
+        conn.commit()
+
     cur.execute("SELECT COUNT(*) as cnt FROM users")
     if cur.fetchone()["cnt"] == 0:
         users_seed = [

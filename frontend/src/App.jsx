@@ -7,16 +7,21 @@ import {
   BarChart3,
   Users,
   HelpCircle,
-  Settings,
+  Database,
+  UserCog,
+  ShieldCheck,
 } from "lucide-react";
 import {
   API_BASE,
   CATEGORIES,
   PRESET_CHATS,
   DEMO_ACCOUNTS,
+  createEmptyPermissions,
+  normalizePermissions,
 } from "./constants";
 import apiClient from "./api/client";
 import Toast from "./components/layout/Toast";
+import SaveOrderModal from "./components/layout/SaveOrderModal";
 import Sidebar from "./components/layout/Sidebar";
 import Header from "./components/layout/Header";
 import LoginView from "./components/auth/LoginView";
@@ -26,6 +31,9 @@ import OrdersView from "./components/views/OrdersView";
 import CustomersView from "./components/views/CustomersView";
 import RagCatalogView from "./components/views/RagCatalogView";
 import DatasetsView from "./components/views/DatasetsView";
+import UsersView from "./components/views/UsersView";
+import RolesView from "./components/views/RolesView";
+import ProfileSettingsView from "./components/views/ProfileSettingsView";
 
 export default function App() {
   const [mounted, setMounted] = useState(false);
@@ -36,18 +44,7 @@ export default function App() {
       const saved = localStorage.getItem("firaza_auth_user");
       if (saved) {
         const parsed = JSON.parse(saved);
-        const matched = DEMO_ACCOUNTS.find((a) => a.username === parsed.username);
-        if (matched) {
-          const updated = {
-            ...parsed,
-            full_name: matched.full_name,
-            role: matched.role,
-          };
-          localStorage.setItem("firaza_auth_user", JSON.stringify(updated));
-          setAuthUser(updated);
-        } else {
-          setAuthUser(parsed);
-        }
+        setAuthUser(parsed);
       }
       const savedSidebar = localStorage.getItem("firaza_sidebar_open");
       if (savedSidebar !== null) {
@@ -91,6 +88,9 @@ export default function App() {
       "customers",
       "rag",
       "datasets",
+      "users",
+      "roles",
+      "settings",
       "login",
     ];
     if (validTabs.includes(path)) return path;
@@ -158,6 +158,9 @@ export default function App() {
         "customers",
         "rag",
         "datasets",
+        "users",
+        "roles",
+        "settings",
         "login",
       ];
       if (validTabs.includes(hashTab) || hashTab === "dashboard") {
@@ -186,7 +189,10 @@ export default function App() {
     }
   });
   const [orders, setOrders] = useState([]);
+  const [allOrders, setAllOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [notification, setNotification] = useState(null);
 
@@ -203,7 +209,14 @@ export default function App() {
   const [rawChat, setRawChat] = useState(PRESET_CHATS[0].text);
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiResultMeta, setAiResultMeta] = useState(null);
+  const [llmStatus, setLlmStatus] = useState({
+    checking: true,
+    running: null,
+    endpoint: "",
+    model: "",
+  });
   const [editingOrderId, setEditingOrderId] = useState(null);
+  const [savedOrderModal, setSavedOrderModal] = useState(null);
 
   const [orderForm, setOrderForm] = useState({
     customer_name: "",
@@ -239,6 +252,23 @@ export default function App() {
     address: "",
   });
 
+  // User & Role CRUD
+  const [userForm, setUserForm] = useState({
+    id: null,
+    username: "",
+    full_name: "",
+    email: "",
+    password: "",
+    role: "CS & Order Specialist",
+  });
+  const [roleForm, setRoleForm] = useState({
+    id: null,
+    name: "",
+    description: "",
+    is_system: false,
+    permissions: createEmptyPermissions(),
+  });
+
   // RAG Assistant
   const [ragQuery, setRagQuery] = useState(
     "Ukuran handuk custom dewasa berapa cm dan pilihan warnanya apa aja?"
@@ -256,17 +286,32 @@ export default function App() {
   });
   const [copiedId, setCopiedId] = useState(null);
 
-  // RBAC Helpers
+  // RBAC Helpers (berdasarkan matrix role dinamis dari database + fallback)
+  const matchedRoleObj = roles.find(
+    (r) => r.name?.toLowerCase() === authUser?.role?.toLowerCase()
+  );
+  const activePermissions = matchedRoleObj?.permissions
+    ? normalizePermissions(matchedRoleObj.permissions, matchedRoleObj.name)
+    : normalizePermissions(authUser?.permissions, authUser?.role || "");
+
   const isSuperAdmin =
     authUser?.username === "admin" || authUser?.role === "Super Admin";
-  const isCS =
-    authUser?.username === "cs" || authUser?.role?.includes("CS");
+  const isCS = authUser?.username === "cs" || authUser?.role?.includes("CS");
   const isProduksi =
     authUser?.username === "produksi" ||
     authUser?.role?.includes("Production");
 
-  const canDelete = isSuperAdmin;
-  const canCreateOrEditOrder = isSuperAdmin || isCS;
+  const hasPerm = (pageId, action = "read") => {
+    if (!authUser) return false;
+    if (isSuperAdmin) return true;
+    return Boolean(activePermissions?.[pageId]?.[action]);
+  };
+
+  const canDelete = hasPerm("orders", "delete");
+  const canCreateOrEditOrder =
+    hasPerm("create-order", "create") ||
+    hasPerm("create-order", "update") ||
+    hasPerm("orders", "update");
 
   const getGreetingName = () => {
     if (!authUser) return "Admin";
@@ -306,14 +351,29 @@ export default function App() {
         "Manajemen kontak pemesan, preferensi & riwayat transaksi Toko Firaza",
     },
     rag: {
-      title: "Asisten Katalog & SOP Bordir (RAG)",
+      title: "Asisten Katalog & SOP Bordir",
       subtitle:
-        "Pencarian knowledge base semantik ke 75 dokumen katalog & panduan produksi",
+        "Pencarian otomatis katalog produk, harga, & panduan produksi Toko Firaza",
     },
     datasets: {
       title: "Dataset & Evaluasi Model AI",
       subtitle:
         "Transparansi 3.675 dataset latih/uji klasifikasi & model SVM terkalibrasi",
+    },
+    users: {
+      title: "Manajemen Pengguna",
+      subtitle:
+        "Tambah akun baru, edit profil staf, dan atur role akses aplikasi",
+    },
+    roles: {
+      title: "Role & Hak Akses (CRUD)",
+      subtitle:
+        "Atur permission Tambah, Lihat, Ubah, dan Hapus untuk setiap halaman",
+    },
+    settings: {
+      title: "Pengaturan Akun Saya",
+      subtitle:
+        "Kelola nama lengkap, email, username, dan password akun Anda",
     },
   };
   const currentPageInfo = PAGE_TITLES[activeTab] || PAGE_TITLES.dashboard;
@@ -338,7 +398,9 @@ export default function App() {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      const [statsRes, ordersRes, custRes] = await Promise.all([
+      const hasActiveOrderFilter =
+        filterStatus !== "ALL" || filterCategory !== "ALL" || Boolean(searchQuery);
+      const [statsRes, ordersRes, allOrdersRes, custRes, usersRes, rolesRes] = await Promise.all([
         apiClient.get("/api/v1/stats"),
         apiClient.get("/api/v1/orders", {
           params: {
@@ -347,16 +409,44 @@ export default function App() {
             search: searchQuery,
           },
         }),
+        hasActiveOrderFilter
+          ? apiClient.get("/api/v1/orders").catch(() => ({ data: [] }))
+          : Promise.resolve(null),
         apiClient.get("/api/v1/customers", {
           params: { search: searchQuery },
         }),
+        apiClient.get("/api/v1/users").catch(() => ({ data: [] })),
+        apiClient.get("/api/v1/roles").catch(() => ({ data: [] })),
       ]);
       setStats(statsRes.data);
       try {
         localStorage.setItem("tf_dashboard_stats", JSON.stringify(statsRes.data));
       } catch {}
       setOrders(ordersRes.data);
+      setAllOrders(
+        hasActiveOrderFilter ? (allOrdersRes?.data || ordersRes.data) : ordersRes.data
+      );
       setCustomers(custRes.data);
+      setUsers(usersRes.data || []);
+      const fetchedRoles = rolesRes.data || [];
+      setRoles(fetchedRoles);
+      if (fetchedRoles.length > 0 && !roleForm.id && !roleForm.name) {
+        const editableFirst =
+          fetchedRoles.find(
+            (r) => r.name?.trim().toLowerCase() !== "super admin"
+          ) || fetchedRoles[0];
+        setRoleForm({
+          id: editableFirst.id,
+          originalName: editableFirst.name,
+          name: editableFirst.name,
+          description: editableFirst.description || "",
+          is_system: Boolean(editableFirst.is_system),
+          permissions: normalizePermissions(
+            editableFirst.permissions,
+            editableFirst.name
+          ),
+        });
+      }
     } catch (err) {
       console.error("Gagal memuat data dari backend:", err);
     } finally {
@@ -364,9 +454,35 @@ export default function App() {
     }
   };
 
+  const fetchAiHealth = async () => {
+    setLlmStatus((prev) => ({ ...prev, checking: true }));
+    try {
+      const res = await apiClient.get("/health");
+      setLlmStatus({
+        checking: false,
+        running: Boolean(res.data?.llm_running),
+        endpoint: res.data?.llm_endpoint || "",
+        model: res.data?.llm_model || "",
+      });
+    } catch {
+      setLlmStatus((prev) => ({
+        ...prev,
+        checking: false,
+        running: false,
+      }));
+    }
+  };
+
   useEffect(() => {
     fetchDatasetOverview();
+    fetchAiHealth();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "create-order") {
+      fetchAiHealth();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     fetchAllData();
@@ -375,6 +491,13 @@ export default function App() {
   // AI Smart Extraction
   const handleRunAIExtraction = async () => {
     if (!rawChat.trim()) return;
+    if (llmStatus.running === false) {
+      showToast(
+        "Layanan AI tidak aktif — silakan isi formulir pesanan secara manual",
+        "error"
+      );
+      return;
+    }
     setAiAnalyzing(true);
     try {
       const res = await apiClient.post("/api/v1/ai/analyze-order", {
@@ -425,8 +548,23 @@ export default function App() {
               ],
       });
       showToast("Berhasil mengekstrak detail pesanan & kartu ucapan dengan AI");
-    } catch {
-      showToast("Gagal menghubungi server AI di port 8000", "error");
+      setLlmStatus((prev) => ({ ...prev, running: true }));
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 503) {
+        setLlmStatus((prev) => ({ ...prev, checking: false, running: false }));
+        showToast(
+          "Layanan AI tidak aktif — ekstrak otomatis dinonaktifkan, silakan isi manual",
+          "error"
+        );
+      } else if (status === 422) {
+        showToast(
+          "AI belum dapat membaca format pesanan ini, silakan lengkapi formulir secara manual",
+          "error"
+        );
+      } else {
+        showToast("Gagal menghubungi layanan asisten AI", "error");
+      }
     } finally {
       setAiAnalyzing(false);
     }
@@ -450,19 +588,21 @@ export default function App() {
     };
 
     try {
-      if (editingOrderId) {
-        await apiClient.put(path, payload);
-      } else {
-        await apiClient.post(path, payload);
-      }
+      const isUpdating = Boolean(editingOrderId);
+      const res = isUpdating
+        ? await apiClient.put(path, payload)
+        : await apiClient.post(path, payload);
       showToast(
-        editingOrderId
+        isUpdating
           ? "Pesanan berhasil diperbarui"
           : "Pesanan baru berhasil disimpan"
       );
       setEditingOrderId(null);
       await fetchAllData();
-      setActiveTab("dashboard");
+      setSavedOrderModal({
+        isUpdate: isUpdating,
+        order: res.data,
+      });
     } catch {
       showToast("Gagal menyimpan pesanan", "error");
     }
@@ -560,6 +700,10 @@ export default function App() {
   const handleSaveCustomer = async (e) => {
     e.preventDefault();
     const isEdit = Boolean(customerForm.id);
+    if (!hasPerm("customers", isEdit ? "update" : "create")) {
+      showToast("Akses ditolak: Role Anda tidak memiliki izin ini", "error");
+      return;
+    }
     const path = isEdit
       ? `/api/v1/customers/${customerForm.id}`
       : `/api/v1/customers`;
@@ -587,9 +731,9 @@ export default function App() {
   };
 
   const handleDeleteCustomer = async (id) => {
-    if (!canDelete) {
+    if (!hasPerm("customers", "delete")) {
       showToast(
-        "Akses ditolak: Hanya Business Manager yang dapat menghapus pelanggan",
+        "Akses ditolak: Role Anda tidak memiliki izin hapus pelanggan",
         "error"
       );
       return;
@@ -600,6 +744,164 @@ export default function App() {
       fetchAllData();
     } catch {
       showToast("Gagal menghapus pelanggan", "error");
+    }
+  };
+
+  // User CRUD
+  const handleSaveUser = async (e) => {
+    e.preventDefault();
+    const isEdit = Boolean(userForm.id);
+    if (!hasPerm("users", isEdit ? "update" : "create")) {
+      showToast("Akses ditolak: Anda tidak memiliki izin kelola pengguna", "error");
+      return;
+    }
+    const path = isEdit ? `/api/v1/users/${userForm.id}` : "/api/v1/users";
+    try {
+      if (isEdit) {
+        await apiClient.put(path, userForm);
+      } else {
+        await apiClient.post(path, userForm);
+      }
+      showToast(
+        isEdit ? "Data pengguna berhasil diperbarui" : "Pengguna baru berhasil ditambahkan"
+      );
+      setUserForm({
+        id: null,
+        username: "",
+        full_name: "",
+        email: "",
+        password: "",
+        role: roles[0]?.name || "CS & Order Specialist",
+      });
+      await fetchAllData();
+    } catch (err) {
+      showToast(
+        err?.response?.data?.detail || "Gagal menyimpan data pengguna",
+        "error"
+      );
+    }
+  };
+
+  const handleDeleteUser = async (id) => {
+    if (!hasPerm("users", "delete")) {
+      showToast("Akses ditolak: Anda tidak memiliki izin hapus pengguna", "error");
+      return;
+    }
+    try {
+      await apiClient.delete(`/api/v1/users/${id}`);
+      showToast("Pengguna berhasil dihapus");
+      await fetchAllData();
+    } catch (err) {
+      showToast(
+        err?.response?.data?.detail || "Gagal menghapus pengguna",
+        "error"
+      );
+    }
+  };
+
+  // Role & Permission CRUD
+  const handleSaveRole = async (e) => {
+    e.preventDefault();
+    const isEdit = Boolean(roleForm.id);
+    if (!hasPerm("roles", isEdit ? "update" : "create")) {
+      showToast("Akses ditolak: Anda tidak memiliki izin kelola role", "error");
+      return;
+    }
+    const path = isEdit ? `/api/v1/roles/${roleForm.id}` : "/api/v1/roles";
+    const payload = {
+      name: roleForm.name,
+      description: roleForm.description || "",
+      permissions: normalizePermissions(roleForm.permissions, roleForm.name),
+    };
+    try {
+      const res = isEdit
+        ? await apiClient.put(path, payload)
+        : await apiClient.post(path, payload);
+      const saved = res.data;
+      setRoleForm({
+        id: saved.id,
+        originalName: saved.name,
+        name: saved.name,
+        description: saved.description || "",
+        is_system: Boolean(saved.is_system),
+        permissions: normalizePermissions(saved.permissions, saved.name),
+      });
+      if (
+        authUser &&
+        saved.name?.toLowerCase() === authUser.role?.toLowerCase()
+      ) {
+        const updatedUser = { ...authUser, permissions: saved.permissions };
+        setAuthUser(updatedUser);
+        localStorage.setItem("firaza_auth_user", JSON.stringify(updatedUser));
+      }
+      showToast(
+        isEdit
+          ? "Permission role berhasil diperbarui"
+          : "Role baru berhasil dibuat"
+      );
+      await fetchAllData();
+    } catch (err) {
+      showToast(
+        err?.response?.data?.detail || "Gagal menyimpan role",
+        "error"
+      );
+    }
+  };
+
+  const handleDeleteRole = async (id) => {
+    if (!hasPerm("roles", "delete")) {
+      showToast("Akses ditolak: Anda tidak memiliki izin hapus role", "error");
+      return;
+    }
+    try {
+      await apiClient.delete(`/api/v1/roles/${id}`);
+      showToast("Role berhasil dihapus");
+      if (roleForm.id === id) {
+        setRoleForm({
+          id: null,
+          name: "",
+          description: "",
+          is_system: false,
+          permissions: createEmptyPermissions(),
+        });
+      }
+      await fetchAllData();
+    } catch (err) {
+      showToast(
+        err?.response?.data?.detail || "Gagal menghapus role",
+        "error"
+      );
+    }
+  };
+
+  // Self Profile & Password Settings
+  const handleSaveOwnProfile = async (form) => {
+    if (!authUser?.id) return false;
+    if (form.new_password && form.new_password !== form.confirm_password) {
+      showToast("Konfirmasi password baru tidak cocok", "error");
+      return false;
+    }
+    try {
+      const res = await apiClient.put("/api/v1/auth/profile", {
+        user_id: authUser.id,
+        full_name: form.full_name,
+        username: form.username,
+        email: form.email,
+        current_password: form.current_password || null,
+        new_password: form.new_password || null,
+      });
+      const updatedUser = res.data.user;
+      setAuthUser(updatedUser);
+      localStorage.setItem("firaza_auth_user", JSON.stringify(updatedUser));
+      showToast("Pengaturan akun berhasil diperbarui");
+      await fetchAllData();
+      return true;
+    } catch (err) {
+      showToast(
+        err?.response?.data?.detail || "Gagal memperbarui pengaturan akun",
+        "error"
+      );
+      return false;
     }
   };
 
@@ -616,7 +918,7 @@ export default function App() {
       });
       setRagResult(res.data);
     } catch {
-      showToast("Gagal memanggil RAG Engine", "error");
+      showToast("Gagal menghubungi Asisten Katalog AI", "error");
     } finally {
       setRagLoading(false);
     }
@@ -656,17 +958,7 @@ export default function App() {
         password: loginForm.password,
       });
       const data = res.data;
-      const matched = DEMO_ACCOUNTS.find(
-        (a) => a.username === data.user.username
-      );
-      const userObj = matched
-        ? {
-            ...data.user,
-            full_name: matched.full_name,
-            role: matched.role,
-          }
-        : data.user;
-      finishLogin(userObj);
+      finishLogin(data.user);
       return;
     } catch (err) {
       if (err?.response?.status === 401) {
@@ -735,17 +1027,15 @@ export default function App() {
     },
     {
       id: "rag",
-      label: "Asisten Katalog RAG",
+      label: "Tanya Katalog AI",
       icon: HelpCircle,
-      showFor: ["admin", "cs", "produksi"],
     },
-    { id: "datasets", label: "Dataset & Model AI", icon: Settings },
+    { id: "datasets", label: "Dataset & Model AI", icon: Database },
+    { id: "users", label: "Manajemen Pengguna", icon: UserCog },
+    { id: "roles", label: "Role & Hak Akses", icon: ShieldCheck },
   ];
 
-  const currentRoleKey = isSuperAdmin ? "admin" : isCS ? "cs" : "produksi";
-  const navItems = allNavItems.filter(
-    (item) => !item.showFor || item.showFor.includes(currentRoleKey)
-  );
+  const navItems = allNavItems.filter((item) => hasPerm(item.id, "read"));
 
   // Computed metrics for the dashboard cards & chart
   const totalOrdersCount = stats?.total_orders ?? orders.length;
@@ -779,34 +1069,28 @@ export default function App() {
         )
       : 72;
 
-  // Bar Chart Data (12 Bars)
-  const monthlyChartData = [
-    { label: "Jan", value: 42, detail: "42 Pcs Custom" },
-    { label: "Feb", value: 78, detail: "78 Pcs Custom" },
-    { label: "Mar", value: 65, detail: "65 Pcs Custom" },
-    { label: "Apr", value: 88, detail: "88 Pcs Custom" },
-    {
-      label: "Mei",
-      value: 112,
-      detail: `${totalPcsCount} Pcs Aktif`,
-      delta: "+98% AI",
-    },
-    { label: "Jun", value: 74, detail: "74 Pcs Custom" },
-    { label: "Jul", value: 94, detail: "94 Pcs Custom" },
-    { label: "Agu", value: 76, detail: "76 Pcs Custom" },
-    { label: "Sep", value: 52, detail: "52 Pcs Custom" },
-    { label: "Okt", value: 90, detail: "90 Pcs Custom" },
-    { label: "Nov", value: 72, detail: "72 Pcs Custom" },
-    { label: "Des", value: 98, detail: "98 Pcs Hampers" },
+  // Bar Chart Data (12 Bulan — data real dari database)
+  const MONTH_LABELS = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
   ];
+  const monthlyChartData = MONTH_LABELS.map((label, idx) => {
+    const item = (stats?.by_month || [])[idx] || { orders: 0, pcs: 0 };
+    const pcs = Number(item.pcs) || 0;
+    const orderCnt = Number(item.orders) || 0;
+    return {
+      label,
+      value: pcs,
+      detail: `${pcs} Pcs (${orderCnt} Order)`,
+    };
+  });
 
   const categoryChartData = CATEGORIES.map((cat) => {
     const cnt = stats?.by_category?.[cat] || 0;
     return {
       label: cat.replace("Custom ", ""),
-      value: Math.min(120, Math.max(24, cnt * 28)),
+      value: cnt,
       detail: `${cnt} Pesanan (${cat})`,
-      delta: "AI 98%",
     };
   });
 
@@ -883,14 +1167,26 @@ export default function App() {
             greetingName={greetingName}
             authUser={authUser}
             handleLogout={handleLogout}
-            orders={orders}
+            orders={allOrders.length > 0 ? allOrders : orders}
             customers={customers}
             handleStartEditOrder={handleStartEditOrder}
             setCustomerForm={setCustomerForm}
+            llmStatus={llmStatus}
+            setFilterStatus={setFilterStatus}
           />
 
           {/* Global Toast Notification */}
           <Toast notification={notification} />
+
+          {/* Modal Konfirmasi Simpan Pesanan */}
+          <SaveOrderModal
+            modalData={savedOrderModal}
+            onClose={() => setSavedOrderModal(null)}
+            onNavigate={(tab) => {
+              setSavedOrderModal(null);
+              setActiveTab(tab);
+            }}
+          />
 
           {/* Tab 1: Dashboard Utama */}
         {activeTab === "dashboard" && (
@@ -927,6 +1223,8 @@ export default function App() {
             aiAnalyzing={aiAnalyzing}
             handleRunAIExtraction={handleRunAIExtraction}
             aiResultMeta={aiResultMeta}
+            llmStatus={llmStatus}
+            onRefreshLlmStatus={fetchAiHealth}
             handleSaveOrder={handleSaveOrder}
             orderForm={orderForm}
             setOrderForm={setOrderForm}
@@ -981,6 +1279,48 @@ export default function App() {
           <DatasetsView
             datasetInfo={datasetInfo}
             fetchDatasetOverview={fetchDatasetOverview}
+          />
+        )}
+
+        {/* Tab 7: Manajemen Pengguna */}
+        {activeTab === "users" && (
+          <UsersView
+            users={users}
+            roles={roles}
+            userForm={userForm}
+            setUserForm={setUserForm}
+            handleSaveUser={handleSaveUser}
+            handleDeleteUser={handleDeleteUser}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            canCreate={hasPerm("users", "create")}
+            canUpdate={hasPerm("users", "update")}
+            canDelete={hasPerm("users", "delete")}
+            currentUsername={authUser?.username || ""}
+          />
+        )}
+
+        {/* Tab 8: Role & Hak Akses CRUD */}
+        {activeTab === "roles" && (
+          <RolesView
+            roles={roles}
+            roleForm={roleForm}
+            setRoleForm={setRoleForm}
+            handleSaveRole={handleSaveRole}
+            handleDeleteRole={handleDeleteRole}
+            canCreate={hasPerm("roles", "create")}
+            canUpdate={hasPerm("roles", "update")}
+            canDelete={hasPerm("roles", "delete")}
+            currentUserRole={authUser?.role || ""}
+          />
+        )}
+
+        {/* Tab 9: Pengaturan Akun Pribadi */}
+        {activeTab === "settings" && (
+          <ProfileSettingsView
+            authUser={authUser}
+            activePermissions={activePermissions}
+            onSaveProfile={handleSaveOwnProfile}
           />
         )}
         </div>

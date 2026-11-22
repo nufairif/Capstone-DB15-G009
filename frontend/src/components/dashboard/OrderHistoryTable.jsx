@@ -1,12 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { STATUS_PILL } from "../../constants";
+import OrderDetailModal from "../layout/OrderDetailModal";
 
 export default function OrderHistoryTable({
   orders,
   setActiveTab,
   handleStartEditOrder,
+  isProduksi = false,
 }) {
+  const [selectedOrder, setSelectedOrder] = useState(null);
+
   return (
     <div className="apple-glass-card rounded-[32px] p-6 sm:p-7 relative overflow-hidden">
       <div className="flex items-center justify-between mb-5">
@@ -69,7 +73,7 @@ export default function OrderHistoryTable({
                 return (
                   <div
                     key={ord.id}
-                    onClick={() => handleStartEditOrder(ord)}
+                    onClick={() => setSelectedOrder(ord)}
                     className="grid grid-cols-12 gap-3 items-center px-4 py-3.5 rounded-2xl text-xs cursor-pointer transition-all apple-glass-pill hover:bg-white/95 hover:shadow-md hover:scale-[1.005] group"
                   >
                     <div className="col-span-3 font-mono font-semibold text-slate-700 group-hover:text-black">
@@ -106,6 +110,21 @@ export default function OrderHistoryTable({
           </div>
         </div>
       </div>
+
+      <OrderDetailModal
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        canEdit={!isProduksi}
+        onViewKanban={() => {
+          setSelectedOrder(null);
+          setActiveTab("orders");
+        }}
+        onEdit={() => {
+          const ord = selectedOrder;
+          setSelectedOrder(null);
+          if (ord) handleStartEditOrder(ord);
+        }}
+      />
     </div>
   );
 }

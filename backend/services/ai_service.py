@@ -2,7 +2,8 @@ import csv
 import json
 import subprocess
 import urllib.request
-from config import CAPSTONE_AI_DIR, LLM_API_KEY, LLM_BASE_URL
+import httpx
+from config import CAPSTONE_AI_DIR, LLM_API_KEY, LLM_BASE_URL, ROOT_DIR
 
 from src.llm_extractor import (
     LLMServiceUnavailableError,
@@ -24,6 +25,36 @@ rag_engine = LocalOpenSourceRAGEngine()
 system1_model = System1DecisionModel()
 aggregator = OrderAggregationService()
 
+_ENV_FILE = ROOT_DIR / ".env"
+_LAST_ENV_MTIME = _ENV_FILE.stat().st_mtime if _ENV_FILE.exists() else None
+
+
+def sync_llm_config_if_env_changed() -> None:
+    """Muat ulang konfigurasi .env secara otomatis bila file .env diubah tanpa restart server."""
+    global _LAST_ENV_MTIME
+    if not _ENV_FILE.exists():
+        return
+    try:
+        mtime = _ENV_FILE.stat().st_mtime
+    except OSError:
+        return
+    if _LAST_ENV_MTIME is not None and mtime == _LAST_ENV_MTIME:
+        return
+    _LAST_ENV_MTIME = mtime
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(_ENV_FILE, override=True)
+    except ImportError:
+        return
+    fresh = LocalLLMOrderExtractor()
+    extractor.base_url = fresh.base_url
+    extractor.ollama_url = fresh.ollama_url
+    extractor.api_key = fresh.api_key
+    extractor.model_name = fresh.model_name
+    extractor.max_retries = fresh.max_retries
+    extractor.instructor_client = fresh.instructor_client
+
 
 def query_rag_catalog(query: str, top_k: int = 4, category_filter: str | None = None):
     """Menjalankan query ke RAG katalog produk Toko Firaza (LlamaIndex + ChromaDB)."""
@@ -37,18 +68,19 @@ def query_rag_catalog(query: str, top_k: int = 4, category_filter: str | None = 
 
 
 def check_llm_running() -> bool:
-    """Mengecek apakah endpoint LLM (vLLM via Ngrok atau Ollama lokal) aktif."""
+    """Mengecek apakah endpoint LLM (Groq, vLLM via Ngrok, atau Ollama lokal) aktif."""
+    sync_llm_config_if_env_changed()
     models_url = f"{extractor.base_url.rstrip('/')}/models"
     try:
-        req = urllib.request.Request(
+        resp = httpx.get(
             models_url,
             headers={
-                "Authorization": f"Bearer {LLM_API_KEY}",
+                "Authorization": f"Bearer {extractor.api_key}",
                 "ngrok-skip-browser-warning": "true",
             },
+            timeout=6.0,
         )
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            return resp.status == 200
+        return resp.status_code == 200
     except Exception:
         return False
 

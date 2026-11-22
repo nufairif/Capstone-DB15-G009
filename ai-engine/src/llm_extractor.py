@@ -34,10 +34,11 @@ Tugas Anda mengekstrak chat pelanggan Indonesia (termasuk singkatan wrn=warna, u
 
 Aturan ketat:
 1. Tentukan `order_category` yang paling akurat: 'Hampers', 'Custom Sajadah', 'Custom Handuk', 'Ready Stock', atau 'Other'.
-2. Jika `order_category` adalah 'Hampers', set `greeting_card.is_requested = true` dan buatkan `draft_message` kartu ucapan yang hangat dalam bahasa Indonesia.
+2. Jika `order_category` adalah 'Hampers' atau pelanggan eksplisit meminta kartu ucapan, set `greeting_card.is_requested = true` dan buatkan `draft_message` kartu ucapan yang hangat dalam bahasa Indonesia. Jika TIDAK meminta kartu ucapan dan bukan 'Hampers', set `greeting_card.is_requested = false` serta isi field detail kartu ucapan dengan null.
 3. Jangan mengarang data pelanggan (nama/telepon) jika tidak tertulis di chat; isi null.
 4. Pastikan `quantity` berupa integer >= 1. Jika tidak disebutkan, gunakan 1.
-5. Kembalikan hanya JSON sesuai skema tanpa teks tambahan."""
+5. Field `additional_notes` WAJIB berupa satu string teks tunggal atau null (JANGAN berbentuk object/dict).
+6. Kembalikan hanya JSON sesuai skema tanpa teks tambahan."""
 
 
 class StructuredContractError(RuntimeError):

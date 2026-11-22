@@ -1,5 +1,5 @@
 import React from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 
 export default function Sidebar({
   sidebarOpen,
@@ -26,11 +26,11 @@ export default function Sidebar({
 
       {/* Apple Bento Glass Minimalist Sidebar (78px) */}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen z-50 md:z-20 bg-white/75 backdrop-blur-2xl border-r border-white/80 shadow-[4px_0_24px_rgba(15,23,42,0.03)] flex flex-col justify-between items-center py-6 px-2.5 select-none transition-transform duration-300 ease-in-out shrink-0 w-[78px] ${
+        className={`fixed md:sticky top-0 left-0 h-screen z-50 md:z-20 bg-white/75 backdrop-blur-2xl border-r border-white/80 shadow-[4px_0_24px_rgba(15,23,42,0.03)] flex flex-col justify-between items-center py-4 px-2.5 select-none transition-transform duration-300 ease-in-out shrink-0 w-[78px] ${
           sidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
         }`}
       >
-        <div className="w-full flex flex-col items-center gap-7">
+        <div className="w-full flex flex-col items-center gap-4">
           {/* Apple Squircle Brand Logo tf */}
           <button
             type="button"
@@ -40,14 +40,14 @@ export default function Sidebar({
                 setSidebarOpen(false);
               }
             }}
-            className="w-11 h-11 rounded-2xl bg-gradient-to-br from-zinc-950 to-zinc-800 text-white flex items-center justify-center font-extrabold text-sm tracking-tighter shadow-md ring-1 ring-white/25 hover:scale-105 active:scale-95 transition-all"
+            className="w-11 h-11 rounded-2xl bg-gradient-to-br from-zinc-950 to-zinc-800 text-white flex items-center justify-center font-extrabold text-sm tracking-tighter shadow-md ring-1 ring-white/25 hover:scale-105 active:scale-95 transition-all shrink-0"
             title="Toko Firaza — AI Custom Order Management"
           >
             tf
           </button>
 
           {/* Navigation Icons Stack */}
-          <nav className="w-full flex flex-col items-center gap-2.5">
+          <nav className="w-full flex flex-col items-center gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -65,7 +65,7 @@ export default function Sidebar({
                       }
                     }}
                     aria-label={item.label}
-                    className={`relative w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
+                    className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${
                       isActive
                         ? "text-zinc-950 font-bold bg-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/90"
                         : "text-slate-400 hover:text-zinc-900 hover:bg-white/60 font-medium"
@@ -93,8 +93,32 @@ export default function Sidebar({
           </nav>
         </div>
 
-        {/* Bottom Logout Button */}
-        <div className="w-full pt-4 border-t border-slate-200/60 flex flex-col items-center">
+        {/* Bottom Settings & Logout Buttons */}
+        <div className="w-full pt-3 border-t border-slate-200/60 flex flex-col items-center gap-1.5">
+          <div className="relative group flex items-center justify-center w-full">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("settings");
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  setSidebarOpen(false);
+                }
+              }}
+              aria-label="Pengaturan Akun"
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${
+                activeTab === "settings"
+                  ? "text-zinc-950 bg-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/90"
+                  : "text-slate-400 hover:text-zinc-900 hover:bg-white/60"
+              }`}
+            >
+              <Settings className="w-5 h-5 shrink-0" strokeWidth={activeTab === "settings" ? 2.2 : 1.8} />
+            </button>
+
+            <div className="absolute left-[70px] px-3.5 py-1.5 bg-zinc-950/90 backdrop-blur-md text-white text-[11px] font-semibold rounded-xl border border-white/10 whitespace-nowrap shadow-xl opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-150 z-50 flex items-center gap-2">
+              <span>Pengaturan Akun</span>
+            </div>
+          </div>
+
           <div className="relative group flex items-center justify-center w-full">
             <button
               type="button"
@@ -105,7 +129,7 @@ export default function Sidebar({
                 }
               }}
               aria-label="Keluar (Logout)"
-              className="w-12 h-12 rounded-2xl text-slate-400 hover:text-red-600 hover:bg-red-50/70 flex items-center justify-center transition-all"
+              className="w-11 h-11 rounded-2xl text-slate-400 hover:text-red-600 hover:bg-red-50/70 flex items-center justify-center transition-all"
             >
               <LogOut className="w-5 h-5 shrink-0" strokeWidth={1.8} />
             </button>

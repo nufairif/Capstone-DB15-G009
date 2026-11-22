@@ -6,17 +6,19 @@
       "status": "success",
       "prediction": {
         "category": "Custom Sajadah",
-        "confidence": 0.9666,
+        "confidence": 0.82,
         "all_probabilities": {
-          "Custom Handuk": 0.0255,
-          "Custom Sajadah": 0.9666,
-          "Hampers": 0.0048,
-          "Other": 0.0017,
-          "Ready Stock": 0.0014
+          "Ready Stock": 0.045,
+          "Custom Sajadah": 0.82,
+          "Custom Handuk": 0.045,
+          "Hampers": 0.045,
+          "Other": 0.045
         }
       },
       "extraction": {
-        "customer_name": "Keluarga Bpk. Bambang",
+        "order_category": "Custom Sajadah",
+        "category_confidence": 0.82,
+        "customer_name": "Bapak Suharto",
         "customer_phone": null,
         "order_status": "New",
         "items": [
@@ -40,9 +42,19 @@
         "additional_notes": null
       },
       "meta": {
-        "classifier_model": "tfidf-svm-calibrated-v1",
-        "llm_model": "llama3.2:3b",
-        "used_fallback": true
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "estimated_cost_idr": 0.0,
+        "latency_ms": 256.52,
+        "used_fallback": true,
+        "fallback_reason": "llm_unreachable",
+        "system1_short_circuit": false,
+        "instructor_validated": true,
+        "llm_endpoint": "http://127.0.0.1:1/v1",
+        "extraction_engine": "instructor-pydantic",
+        "llm_model": "llama3.2:3b"
       }
     }
   },
@@ -53,22 +65,24 @@
       "status": "success",
       "prediction": {
         "category": "Custom Handuk",
-        "confidence": 0.916,
+        "confidence": 0.82,
         "all_probabilities": {
-          "Custom Handuk": 0.916,
-          "Custom Sajadah": 0.0762,
-          "Hampers": 0.0049,
-          "Other": 0.0018,
-          "Ready Stock": 0.001
+          "Ready Stock": 0.045,
+          "Custom Sajadah": 0.045,
+          "Custom Handuk": 0.82,
+          "Hampers": 0.045,
+          "Other": 0.045
         }
       },
       "extraction": {
-        "customer_name": "Dewi Sartika",
+        "order_category": "Custom Handuk",
+        "category_confidence": 0.82,
+        "customer_name": "Ibu Kartini",
         "customer_phone": null,
         "order_status": "New",
         "items": [
           {
-            "product_type": "Handuk Custom",
+            "product_type": "Handuk Bordir Custom",
             "quantity": 2,
             "color": "Ungu Lilac",
             "size": "50x100",
@@ -87,9 +101,19 @@
         "additional_notes": null
       },
       "meta": {
-        "classifier_model": "tfidf-svm-calibrated-v1",
-        "llm_model": "llama3.2:3b",
-        "used_fallback": true
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "estimated_cost_idr": 0.0,
+        "latency_ms": 214.7,
+        "used_fallback": true,
+        "fallback_reason": "llm_unreachable",
+        "system1_short_circuit": false,
+        "instructor_validated": true,
+        "llm_endpoint": "http://127.0.0.1:1/v1",
+        "extraction_engine": "instructor-pydantic",
+        "llm_model": "llama3.2:3b"
       }
     }
   },
@@ -100,16 +124,18 @@
       "status": "success",
       "prediction": {
         "category": "Hampers",
-        "confidence": 0.9237,
+        "confidence": 0.82,
         "all_probabilities": {
-          "Custom Handuk": 0.0114,
-          "Custom Sajadah": 0.0595,
-          "Hampers": 0.9237,
-          "Other": 0.0042,
-          "Ready Stock": 0.0012
+          "Ready Stock": 0.045,
+          "Custom Sajadah": 0.045,
+          "Custom Handuk": 0.045,
+          "Hampers": 0.82,
+          "Other": 0.045
         }
       },
       "extraction": {
+        "order_category": "Hampers",
+        "category_confidence": 0.82,
         "customer_name": "Dr",
         "customer_phone": null,
         "order_status": "New",
@@ -126,7 +152,7 @@
         ],
         "greeting_card": {
           "is_requested": true,
-          "occasion": "Tasyakuran Pernikahan",
+          "occasion": "Pernikahan",
           "sender_name": "Dr",
           "recipient_name": "Fajar Nugroho",
           "draft_message": "Selamat menempuh hidup baru untuk Fajar Nugroho. Semoga cinta dan kasih sayang selalu menyertai langkah kalian menuju keluarga yang sakinah, mawaddah, warahmah. Salam hangat dari Dr."
@@ -134,9 +160,19 @@
         "additional_notes": null
       },
       "meta": {
-        "classifier_model": "tfidf-svm-calibrated-v1",
-        "llm_model": "llama3.2:3b",
-        "used_fallback": true
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "estimated_cost_idr": 0.0,
+        "latency_ms": 215.11,
+        "used_fallback": true,
+        "fallback_reason": "llm_unreachable",
+        "system1_short_circuit": false,
+        "instructor_validated": true,
+        "llm_endpoint": "http://127.0.0.1:1/v1",
+        "extraction_engine": "instructor-pydantic",
+        "llm_model": "llama3.2:3b"
       }
     }
   }

@@ -1,6 +1,14 @@
 import React from "react";
-import { Wand2, Plus, Gift, ChevronDown, Loader2 } from "lucide-react";
+import {
+  Wand2,
+  Plus,
+  Gift,
+  Loader2,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react";
 import { PRESET_CHATS, CATEGORIES, inputSoftClass } from "../../constants";
+import CustomSelect from "../ui/CustomSelect";
 
 const FONT_PRESETS = [
   "Kaligrafi Arab",
@@ -26,6 +34,8 @@ export default function CreateOrderView({
   aiAnalyzing,
   handleRunAIExtraction,
   aiResultMeta,
+  llmStatus,
+  onRefreshLlmStatus,
   handleSaveOrder,
   orderForm,
   setOrderForm,
@@ -33,6 +43,8 @@ export default function CreateOrderView({
   handleRemoveItemRow,
   editingOrderId,
 }) {
+  const isLlmOffline = llmStatus?.running === false;
+
   return (
     <div className="page-transition grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
       {/* Left Column: Raw Chat & Apple Dark Glass AI Card */}
@@ -44,7 +56,7 @@ export default function CreateOrderView({
                 Input Chat Pelanggan (WA / Shopee)
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Predictive AI + Local RAG + Generative AI Extractor
+                Otomatis membaca & merapikan detail pesanan dari chat pelanggan
               </p>
             </div>
           </div>
@@ -59,19 +71,17 @@ export default function CreateOrderView({
                   key={idx}
                   type="button"
                   onClick={() => setRawChat(p.text)}
-                  className={`text-left px-3.5 py-2.5 rounded-2xl text-xs font-semibold flex items-center justify-between transition-all border ${
-                    rawChat === p.text
+                  className={`text-left px-3.5 py-2.5 rounded-2xl text-xs font-semibold flex items-center justify-between transition-all border ${rawChat === p.text
                       ? "bg-slate-900 text-white border-slate-900 shadow-md scale-[1.01]"
                       : "apple-glass-pill hover:bg-white text-slate-700 border-white/80"
-                  }`}
+                    }`}
                 >
                   <span className="truncate pr-2">{p.label}</span>
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 font-bold ${
-                      rawChat === p.text
+                    className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 font-bold ${rawChat === p.text
                         ? "bg-white/20 text-white"
                         : "bg-slate-200/60 text-slate-700"
-                    }`}
+                      }`}
                   >
                     {p.tag}
                   </span>
@@ -84,15 +94,53 @@ export default function CreateOrderView({
             rows={5}
             value={rawChat}
             onChange={(e) => setRawChat(e.target.value)}
-            placeholder="Tempel chat WhatsApp pelanggan di sini..."
-            className={`${inputSoftClass} resize-none leading-relaxed rounded-2xl`}
+            disabled={isLlmOffline}
+            placeholder={
+              isLlmOffline
+                ? "Ekstrak otomatis sedang nonaktif karena asisten AI tidak terhubung..."
+                : "Tempel chat WhatsApp pelanggan di sini..."
+            }
+            className={`${inputSoftClass} resize-none leading-relaxed rounded-2xl disabled:opacity-60 disabled:cursor-not-allowed`}
           />
+
+          {isLlmOffline && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300/80 text-amber-900 text-xs space-y-2">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-amber-950">
+                    Layanan Asisten AI sedang tidak aktif — Hanya bisa input manual
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-amber-800">
+                    Koneksi ke asisten AI otomatis sedang terputus. Silakan isi
+                    formulir pesanan di sebelah kanan secara manual.
+                  </p>
+                </div>
+              </div>
+              {onRefreshLlmStatus && (
+                <button
+                  type="button"
+                  onClick={onRefreshLlmStatus}
+                  disabled={llmStatus?.checking}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 font-semibold text-[11px] transition-colors disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3 h-3 ${llmStatus?.checking ? "animate-spin" : ""
+                      }`}
+                  />
+                  <span>
+                    {llmStatus?.checking ? "Mengecek..." : "Cek Ulang Koneksi AI"}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
             onClick={handleRunAIExtraction}
-            disabled={aiAnalyzing}
-            className="w-full py-3.5 px-6 rounded-2xl bg-slate-950 hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-black/10 active:scale-[0.99] transition-all disabled:opacity-75"
+            disabled={aiAnalyzing || isLlmOffline}
+            className="w-full py-3.5 px-6 rounded-2xl bg-slate-950 hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-black/10 active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {aiAnalyzing ? (
               <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
@@ -101,58 +149,26 @@ export default function CreateOrderView({
             )}
             <span>
               {aiAnalyzing
-                ? "Mengekstrak dengan Instructor + LLM..."
-                : "Ekstrak Otomatis ke Form (AI)"}
+                ? "Sedang membaca & merapikan pesanan..."
+                : isLlmOffline
+                  ? "Ekstrak Otomatis Nonaktif (Isi Form Manual)"
+                  : "Ekstrak Otomatis ke Form (AI)"}
             </span>
           </button>
 
           {aiAnalyzing && (
             <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 text-[11px] font-medium flex items-center gap-2.5 animate-pulse">
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span>Memvalidasi kontrak Pydantic via Instructor & LLM...</span>
+              <span>Asisten AI sedang menyusun detail pesanan ke formulir...</span>
             </div>
           )}
         </div>
-
-        {aiResultMeta && (
-          <div className="apple-glass-dark text-white rounded-[32px] p-6 space-y-3.5 text-xs shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="font-bold flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Diagnostik Pipeline AI
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold text-[10px]">
-                {(aiResultMeta.prediction.confidence * 100).toFixed(1)}% Akurat
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Kategori Pesanan (GenAI / System 1)</span>
-              <span className="font-bold text-white bg-white/10 px-2.5 py-1 rounded-xl">
-                {aiResultMeta.prediction.category}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Referensi RAG (ChromaDB)</span>
-              <span className="font-mono text-[11px] text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded-lg border border-teal-500/20">
-                {(aiResultMeta.meta.rag_retrieved_doc_ids || []).join(", ") || "-"}
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-400">Engine Ekstraksi</span>
-              <span className="font-mono text-[11px] text-slate-300">
-                {aiResultMeta.meta.used_fallback
-                  ? "Rule-based Fallback"
-                  : `${aiResultMeta.meta.llm_model} (Instructor)`}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Right Column: Structured Order Summary Form */}
       <form
         onSubmit={handleSaveOrder}
-        className="lg:col-span-7 apple-glass-card rounded-[32px] p-6 sm:p-7 space-y-6 relative overflow-hidden"
+        className="lg:col-span-7 apple-glass-card rounded-[32px] p-6 sm:p-7 space-y-6 relative overflow-visible"
       >
         <div className="flex items-center justify-between border-b border-slate-200/60 pb-4">
           <div>
@@ -207,25 +223,16 @@ export default function CreateOrderView({
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Kategori Produk
             </label>
-            <div className="relative">
-              <select
-                value={orderForm.category}
-                onChange={(e) =>
-                  setOrderForm({
-                    ...orderForm,
-                    category: e.target.value,
-                  })
-                }
-                className={`${inputSoftClass} appearance-none pr-10 cursor-pointer`}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
-            </div>
+            <CustomSelect
+              value={orderForm.category}
+              onChange={(val) =>
+                setOrderForm({
+                  ...orderForm,
+                  category: val,
+                })
+              }
+              options={CATEGORIES}
+            />
           </div>
         </div>
 
@@ -350,91 +357,35 @@ export default function CreateOrderView({
                   <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                     Gaya Font
                   </label>
-                  <input
-                    type="text"
-                    list={`font-presets-${idx}`}
-                    placeholder="Pilih atau ketik font..."
+                  <CustomSelect
+                    allowCustom
+                    compact
                     value={item.font_style || ""}
-                    onChange={(e) => {
+                    onChange={(val) => {
                       const updated = [...orderForm.items];
-                      updated[idx].font_style = e.target.value;
+                      updated[idx].font_style = val;
                       setOrderForm({ ...orderForm, items: updated });
                     }}
-                    className={`${inputSoftClass} !py-2`}
+                    options={FONT_PRESETS}
+                    placeholder="Pilih atau ketik font..."
                   />
-                  <datalist id={`font-presets-${idx}`}>
-                    {FONT_PRESETS.map((preset) => (
-                      <option key={preset} value={preset} />
-                    ))}
-                  </datalist>
-                  <div className="flex flex-wrap gap-1 mt-1.5">
-                    {FONT_PRESETS.map((preset) => {
-                      const active = (item.font_style || "").toLowerCase() === preset.toLowerCase();
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            const updated = [...orderForm.items];
-                            updated[idx].font_style = preset;
-                            setOrderForm({ ...orderForm, items: updated });
-                          }}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all border ${
-                            active
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white/70 hover:bg-white text-slate-600 border-white/80"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
                 <div className="md:col-span-3">
                   <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                     Posisi Layout Bordir
                   </label>
-                  <input
-                    type="text"
-                    list={`layout-presets-${idx}`}
-                    placeholder="Pilih atau ketik posisi layout bordir..."
+                  <CustomSelect
+                    allowCustom
+                    compact
                     value={item.layout_notes || ""}
-                    onChange={(e) => {
+                    onChange={(val) => {
                       const updated = [...orderForm.items];
-                      updated[idx].layout_notes = e.target.value;
+                      updated[idx].layout_notes = val;
                       setOrderForm({ ...orderForm, items: updated });
                     }}
-                    className={`${inputSoftClass} !py-2`}
+                    options={LAYOUT_PRESETS}
+                    placeholder="Pilih atau ketik posisi layout bordir..."
                   />
-                  <datalist id={`layout-presets-${idx}`}>
-                    {LAYOUT_PRESETS.map((preset) => (
-                      <option key={preset} value={preset} />
-                    ))}
-                  </datalist>
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {LAYOUT_PRESETS.map((preset) => {
-                      const active = (item.layout_notes || "").toLowerCase() === preset.toLowerCase();
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            const updated = [...orderForm.items];
-                            updated[idx].layout_notes = preset;
-                            setOrderForm({ ...orderForm, items: updated });
-                          }}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold transition-all border ${
-                            active
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white/70 hover:bg-white text-slate-600 border-white/80"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
               </div>
             </div>
@@ -521,7 +472,7 @@ export default function CreateOrderView({
           >
             {editingOrderId
               ? "Simpan Perubahan Pesanan"
-              : "Simpan Pesanan ke Database"}
+              : "Simpan Pesanan"}
           </button>
         </div>
       </form>

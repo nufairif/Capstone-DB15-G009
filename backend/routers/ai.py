@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, HTTPException
 from models.schemas import RAGQueryPayload
 from services.ai_service import (
@@ -12,6 +13,7 @@ from services.ai_service import (
     get_dataset_overview,
     query_rag_catalog,
     rag_engine,
+    sync_llm_config_if_env_changed,
     system1_model,
 )
 from src.observability import observe_span, telemetry_store, update_langfuse_observation
@@ -42,14 +44,18 @@ def analyze_order_endpoint(payload: AnalyzeOrderRequest):
     3. Instructor + Pydantic memanggil vLLM (via Ngrok) / Ollama untuk mengekstrak
        kategori sekaligus detail item pesanan dalam satu kontrak JSON tervalidasi.
     """
+    sync_llm_config_if_env_changed()
     retrieved_docs = rag_engine.retrieve(payload.raw_message, top_k=2)
     rag_context_str = "\n".join([f"- {d['title']}: {d['content']}" for d in retrieved_docs])
+
+    allow_fallback = os.getenv("ALLOW_OFFLINE_FALLBACK", "false").lower() == "true"
 
     try:
         extraction, llm_meta = extractor.extract(
             raw_message=payload.raw_message,
             generate_greeting_card=payload.generate_greeting_card,
             rag_context=rag_context_str,
+            allow_offline_fallback=allow_fallback,
         )
     except StructuredContractError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -10,6 +10,10 @@ import {
   Package,
   User,
   ArrowRight,
+  Check,
+  RefreshCw,
+  AlertTriangle,
+  Settings,
 } from "lucide-react";
 import { STATUS_PILL } from "../../constants";
 
@@ -34,20 +38,36 @@ export default function Header({
   customers = [],
   handleStartEditOrder,
   setCustomerForm,
+  llmStatus,
+  setFilterStatus,
 }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [seenNotifIds, setSeenNotifIds] = useState([]);
   const searchRef = useRef(null);
+  const notifRef = useRef(null);
 
-  // Close dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("firaza_seen_notifs");
+      if (saved) setSeenNotifIds(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  // Close dropdowns when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (searchRef.current && !searchRef.current.contains(e.target)) {
         setIsSearchOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setIsNotifOpen(false);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         setIsSearchOpen(false);
+        setIsNotifOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -57,6 +77,75 @@ export default function Header({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  // Susun daftar notifikasi dinamis dari pesanan aktif & status layanan AI
+  const notifications = [];
+  if (llmStatus?.running === false) {
+    notifications.push({
+      id: "llm-offline",
+      type: "warning",
+      title: "Layanan Asisten AI Tidak Aktif",
+      subtitle: "Ekstrak otomatis dinonaktifkan; silakan isi order manual",
+      badge: "Peringatan",
+      targetTab: isProduksi ? "orders" : "create-order",
+    });
+  }
+
+  const activeOrders = (orders || []).filter((o) => o.status !== "Completed");
+  const prioritizedOrders = [
+    ...activeOrders.filter((o) => o.status === "New"),
+    ...activeOrders.filter((o) => o.status !== "New"),
+  ].slice(0, 7);
+
+  for (const ord of prioritizedOrders) {
+    const qty = (ord.items || []).reduce((s, it) => s + (Number(it.quantity) || 1), 0);
+    const statusLabel =
+      ord.status === "New"
+        ? "Pesanan Baru"
+        : ord.status === "Design/Preparation"
+        ? "Tahap Desain"
+        : "Proses Bordir";
+    notifications.push({
+      id: `order-${ord.id}-${ord.status}`,
+      type: ord.status === "New" ? "new" : "progress",
+      title: `${ord.order_code} • ${ord.customer_name}`,
+      subtitle: `${ord.category} (${qty} Pcs) menunggu tindakan`,
+      badge: statusLabel,
+      targetTab: "orders",
+      orderStatus: ord.status,
+    });
+  }
+
+  const unreadCount = notifications.filter(
+    (n) => !seenNotifIds.includes(n.id)
+  ).length;
+
+  const persistSeen = (ids) => {
+    setSeenNotifIds(ids);
+    try {
+      localStorage.setItem("firaza_seen_notifs", JSON.stringify(ids));
+    } catch {}
+  };
+
+  const markAllRead = () => {
+    const merged = Array.from(
+      new Set([...seenNotifIds, ...notifications.map((n) => n.id)])
+    ).slice(-100);
+    persistSeen(merged);
+  };
+
+  const handleNotificationClick = (notif) => {
+    if (!seenNotifIds.includes(notif.id)) {
+      persistSeen([...seenNotifIds, notif.id].slice(-100));
+    }
+    setIsNotifOpen(false);
+    if (notif.orderStatus && setFilterStatus) {
+      setFilterStatus(notif.orderStatus);
+    }
+    if (notif.targetTab) {
+      setActiveTab(notif.targetTab);
+    }
+  };
 
   // Compute live search matches for the dropdown
   const q = (searchQuery || "").trim().toLowerCase();
@@ -361,14 +450,149 @@ export default function Header({
           <FileText className="w-4 h-4" />
         </button>
 
-        <button
-          onClick={fetchAllData}
-          title="Segarkan Data & Notifikasi"
-          className="relative w-10 h-10 rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_2px_10px_rgba(15,23,42,0.04)] flex items-center justify-center text-slate-700 hover:text-zinc-950 hover:bg-white hover:scale-105 active:scale-95 transition-all"
-        >
-          <Bell className={`w-4 h-4 ${loading ? "animate-bounce" : ""}`} />
-          <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-        </button>
+        <div ref={notifRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setProfileMenuOpen(false);
+              setIsNotifOpen((prev) => !prev);
+            }}
+            title="Notifikasi Pesanan & Sistem"
+            aria-label="Notifikasi"
+            className="relative w-10 h-10 rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_2px_10px_rgba(15,23,42,0.04)] flex items-center justify-center text-slate-700 hover:text-zinc-950 hover:bg-white hover:scale-105 active:scale-95 transition-all"
+          >
+            <Bell className={`w-4 h-4 ${loading ? "animate-bounce" : ""}`} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white shadow-sm">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {isNotifOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white/95 backdrop-blur-2xl rounded-[24px] shadow-2xl border border-slate-200/80 p-4 z-50 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-900">
+                    Notifikasi
+                  </span>
+                  {unreadCount > 0 ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600">
+                      {unreadCount} baru
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      Semua dibaca
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={fetchAllData}
+                    title="Segarkan notifikasi"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                  </button>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="text-[11px] font-bold text-slate-600 hover:text-slate-950 px-2 py-1 rounded-lg hover:bg-slate-100 flex items-center gap-1 transition-colors"
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>Tandai dibaca</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-0.5">
+                {notifications.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    Tidak ada notifikasi aktif saat ini.
+                  </div>
+                ) : (
+                  notifications.map((notif) => {
+                    const isUnread = !seenNotifIds.includes(notif.id);
+                    const isWarn = notif.type === "warning";
+                    return (
+                      <button
+                        key={notif.id}
+                        type="button"
+                        onClick={() => handleNotificationClick(notif)}
+                        className={`w-full text-left p-3 rounded-2xl border transition-all flex items-start gap-3 ${
+                          isUnread
+                            ? "bg-slate-50/90 hover:bg-white border-slate-200/80 shadow-xs"
+                            : "bg-white/60 hover:bg-slate-50 border-transparent opacity-75"
+                        }`}
+                      >
+                        <div
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                            isWarn
+                              ? "bg-amber-500/15 text-amber-600"
+                              : notif.type === "new"
+                              ? "bg-sky-500/15 text-sky-600"
+                              : "bg-indigo-500/15 text-indigo-600"
+                          }`}
+                        >
+                          {isWarn ? (
+                            <AlertTriangle className="w-4 h-4" />
+                          ) : (
+                            <Package className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {notif.title}
+                            </p>
+                            {isUnread && (
+                              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-snug">
+                            {notif.subtitle}
+                          </p>
+                          <span
+                            className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isWarn
+                                ? "bg-amber-100 text-amber-800"
+                                : notif.type === "new"
+                                ? "bg-sky-100 text-sky-700"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {notif.badge}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsNotifOpen(false);
+                    if (setFilterStatus) setFilterStatus("ALL");
+                    setActiveTab("orders");
+                  }}
+                  className="font-bold text-slate-900 hover:underline flex items-center gap-1"
+                >
+                  <span>Lihat semua pesanan</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+                <span className="text-[10px] text-slate-400">
+                  Klik item untuk membuka
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="h-6 w-[1px] bg-slate-300/60 mx-1" />
 
@@ -376,7 +600,10 @@ export default function Header({
         <div className="relative">
           <button
             type="button"
-            onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+            onClick={() => {
+              setIsNotifOpen(false);
+              setProfileMenuOpen(!profileMenuOpen);
+            }}
             className="flex items-center gap-2.5 py-1 pl-1 pr-2.5 rounded-full bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white/90 shadow-sm transition-all"
           >
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-zinc-950 to-zinc-800 text-white font-bold text-xs flex items-center justify-center shadow-sm ring-1 ring-white/30">
@@ -398,6 +625,17 @@ export default function Header({
                   {authUser.role}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setActiveTab("settings");
+                }}
+                className="w-full px-3 py-2 rounded-xl hover:bg-slate-100 text-slate-700 hover:text-slate-950 text-xs font-semibold flex items-center gap-2 transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-500" />
+                <span>Pengaturan Akun</span>
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}

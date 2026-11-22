@@ -54,7 +54,7 @@ export default function StatusPanel({
             Estimasi Selesai: 1–2 Hari Kerja
           </p>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Otomatisasi Ekstraksi AI & Klasifikasi SVM
+            Ringkasan otomatisasi & progres pesanan
           </p>
         </div>
 
@@ -131,11 +131,11 @@ export default function StatusPanel({
         </div>
       </div>
 
-      {/* Bottom Bento Card: Kartu Ucapan & Asisten RAG */}
+      {/* Bottom Bento Card: Kartu Ucapan & Tanya Katalog */}
       <div className="apple-glass-card rounded-[32px] p-6 space-y-4">
         <div>
           <h3 className="text-sm font-bold text-zinc-900">
-            Kartu Ucapan & Asisten RAG
+            Kartu Ucapan & Tanya Katalog
           </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
             Draf ucapan AI & pencarian katalog bordir
@@ -188,7 +188,7 @@ export default function StatusPanel({
               </div>
               <div>
                 <p className="text-xs font-bold text-zinc-900">
-                  Tanya Katalog Bordir (RAG)
+                  Tanya Katalog & SOP Bordir
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   75 SKU, Benang, & SOP Jahit

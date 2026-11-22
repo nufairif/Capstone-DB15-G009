@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # 5 Kategori Baku Pesanan Toko Firaza (Ditentukan langsung di Structured Output GenAI / System 1)
@@ -60,7 +60,7 @@ class GreetingCardSchema(BaseModel):
 
     is_requested: bool = Field(
         default=False,
-        description="True jika pelanggan meminta kartu ucapan atau memesan paket Hampers/kado",
+        description="True HANYA jika pelanggan eksplisit meminta kartu ucapan atau memesan paket Hampers/kado; isi false jika tidak diminta",
     )
     occasion: Optional[str] = Field(
         default=None,
@@ -125,8 +125,27 @@ class StructuredOrderSummary(BaseModel):
     )
     additional_notes: Optional[str] = Field(
         default=None,
-        description="Catatan tambahan seperti deadline pengiriman, warna benang, atau request bungkus",
+        description="Satu string teks ringkas catatan tambahan atau null jika tidak ada (HARUS string tunggal/null, JANGAN object/dict)",
     )
+
+    @field_validator("additional_notes", mode="before")
+    @classmethod
+    def _normalize_additional_notes(cls, value: Any) -> Optional[str]:
+        """Normalisasi catatan tambahan bila model kecil mengembalikan dict/list agar tetap string tunggal atau null."""
+        if value is None:
+            return None
+        if isinstance(value, dict):
+            parts = [
+                f"{k}: {v}"
+                for k, v in value.items()
+                if v not in (None, "", [], {})
+            ]
+            return "; ".join(parts) if parts else None
+        if isinstance(value, list):
+            parts = [str(v).strip() for v in value if v not in (None, "", [], {})]
+            return "; ".join(parts) if parts else None
+        text = str(value).strip()
+        return text or None
 
 
 class ClassificationResult(BaseModel):

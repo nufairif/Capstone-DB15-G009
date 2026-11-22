@@ -13,10 +13,10 @@ export default function RagCatalogView({
       <div className="apple-glass-card rounded-[32px] p-6 sm:p-8 space-y-5 relative overflow-hidden">
         <div>
           <h2 className="text-base font-bold text-slate-900 tracking-tight">
-            Asisten Katalog, Harga & SOP Bordir (Local RAG)
+            Asisten Katalog, Harga & SOP Bordir
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Pencarian vektor menggunakan LlamaIndex + ChromaDB + vLLM/Ollama ke 75 dokumen Knowledge Base Toko Firaza
+            Cari info harga, ukuran, warna benang, dan panduan produksi dari 75 data katalog Toko Firaza
           </p>
         </div>
 
@@ -33,7 +33,7 @@ export default function RagCatalogView({
             disabled={ragLoading}
             className="px-7 py-3 rounded-2xl bg-slate-950 hover:bg-black text-white font-bold text-xs shrink-0 shadow-lg shadow-black/10 active:scale-[0.99] transition-all disabled:opacity-60"
           >
-            {ragLoading ? "Mencari Vektor..." : "Tanya RAG"}
+            {ragLoading ? "Mencari Jawaban..." : "Tanya Asisten"}
           </button>
         </form>
 
@@ -71,22 +71,13 @@ export default function RagCatalogView({
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                  Jawaban Sintesis Asisten RAG
+                  Jawaban Asisten Katalog
                 </span>
               </div>
               {ragResult.meta && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 font-mono">
-                    Vector DB: {ragResult.meta.vector_db_backend || "llamaindex-chromadb"}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 font-mono">
-                    Embedding: {ragResult.meta.embedding_model || "all-minilm (all-MiniLM-L6-v2)"}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-mono">
-                    LLM: {ragResult.meta.generation_model || "llama3.2:3b"}{" "}
-                    {ragResult.meta.used_on_premise_llm ? "(Ollama On-Premise)" : "(Offline Fallback)"}
-                  </span>
-                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">
+                  Berdasarkan Katalog Toko Firaza
+                </span>
               )}
             </div>
             <p className="text-sm leading-relaxed text-slate-100">{ragResult.answer}</p>
@@ -94,7 +85,7 @@ export default function RagCatalogView({
 
           <div className="space-y-3">
             <p className="text-xs font-bold text-slate-900 tracking-tight">
-              Dokumen Referensi Terambil (LlamaIndex + ChromaDB):
+              Referensi Katalog & Panduan Terkait:
             </p>
             <div className="space-y-2.5">
               {(ragResult.retrieved_documents || []).map((doc) => (
@@ -106,8 +97,8 @@ export default function RagCatalogView({
                     <span className="text-slate-800">
                       [{doc.doc_id}] {doc.title}
                     </span>
-                    <span className="text-emerald-700 bg-emerald-500/15 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-mono text-[11px]">
-                      Similarity: {doc.similarity_score}
+                    <span className="text-emerald-700 bg-emerald-500/15 border border-emerald-500/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                      Kecocokan: {Math.round(Number(doc.similarity_score || 0) * 100)}%
                     </span>
                   </div>
                   <p className="text-slate-600 leading-relaxed">{doc.content}</p>

@@ -215,6 +215,16 @@ def test_backend_fastapi_integration(tmp_path, monkeypatch):
                 json={"raw_message": "Pesen sajadah custom 2 pcs warna navy", "generate_greeting_card": True},
             )
             assert r_err.status_code == 422
+
+            # Uji LLM server mati -> default API mengembalikan HTTP 503 (bukan silent fallback)
+            monkeypatch.setenv("ALLOW_OFFLINE_FALLBACK", "false")
+            req_err = httpx.Request("POST", "https://example.ngrok-free.app/v1/chat/completions")
+            bad_mock.chat.completions.create_with_completion.side_effect = APIConnectionError(request=req_err)
+            r_503 = client.post(
+                "/api/v1/ai/analyze-order",
+                json={"raw_message": "Pesen sajadah custom 2 pcs warna navy", "generate_greeting_card": True},
+            )
+            assert r_503.status_code == 503
         finally:
             ai_service.extractor.instructor_client = orig_client
 
@@ -227,3 +237,176 @@ def test_backend_fastapi_integration(tmp_path, monkeypatch):
 
         tel = client.get("/api/v1/ai/telemetry")
         assert tel.status_code == 200
+
+        st = client.get("/api/v1/stats")
+        assert st.status_code == 200
+        st_data = st.json()
+        assert len(st_data["by_month"]) == 12
+        assert sum(m["orders"] for m in st_data["by_month"]) == st_data["total_orders"]
+        assert sum(m["pcs"] for m in st_data["by_month"]) == st_data["total_pcs"]
+
+
+def test_structured_summary_normalizes_additional_notes():
+    empty_dict_summary = StructuredOrderSummary.model_validate(
+        {
+            "order_category": "Custom Sajadah",
+            "additional_notes": {"deadline": None, "bungkus": ""},
+        }
+    )
+    assert empty_dict_summary.additional_notes is None
+
+    populated_dict_summary = StructuredOrderSummary.model_validate(
+        {
+            "order_category": "Custom Handuk",
+            "additional_notes": {"deadline": "Jumat", "bungkus": None},
+        }
+    )
+    assert populated_dict_summary.additional_notes == "deadline: Jumat"
+
+    list_summary = StructuredOrderSummary.model_validate(
+        {
+            "order_category": "Hampers",
+            "additional_notes": ["Packing pita gold", None, "Kirim instan"],
+        }
+    )
+    assert list_summary.additional_notes == "Packing pita gold; Kirim instan"
+
+
+def test_users_and_roles_crud_permissions(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_USE_HASHING_EMBEDDING", "true")
+    monkeypatch.setenv("CHROMA_PERSIST_DIR", str(tmp_path / "chroma_roles"))
+
+    import database
+    import app as backend_app
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test_firaza.db")
+    database.init_db_and_seed()
+
+    with TestClient(backend_app.app) as client:
+        # 1. Daftar role bawaan & pastikan hanya Super Admin yang terkunci
+        r_roles = client.get("/api/v1/roles")
+        assert r_roles.status_code == 200
+        roles_data = r_roles.json()
+        super_admin = next(r for r in roles_data if r["name"] == "Super Admin")
+        cs_role = next(r for r in roles_data if r["name"] == "CS & Order Specialist")
+        assert super_admin["permissions"]["users"]["create"] is True
+
+        # Super Admin tidak boleh diedit maupun dihapus
+        assert client.put(
+            f"/api/v1/roles/{super_admin['id']}",
+            json={"name": "Super Admin", "description": "ubah", "permissions": {}},
+        ).status_code == 400
+        assert client.delete(f"/api/v1/roles/{super_admin['id']}").status_code == 400
+
+        # Role lain (mis. CS & Order Specialist) BOLEH diedit permission-nya
+        cs_upd = client.put(
+            f"/api/v1/roles/{cs_role['id']}",
+            json={
+                "name": cs_role["name"],
+                "description": cs_role["description"],
+                "permissions": {
+                    **cs_role["permissions"],
+                    "customers": {"create": True, "read": True, "update": True, "delete": True},
+                },
+            },
+        )
+        assert cs_upd.status_code == 200
+        assert cs_upd.json()["permissions"]["customers"]["delete"] is True
+
+        # 2. Buat role baru dengan permission checkbox CRUD per halaman
+        new_role = client.post(
+            "/api/v1/roles",
+            json={
+                "name": "Quality Control",
+                "description": "Cek kualitas bordir",
+                "permissions": {
+                    "dashboard": {"create": False, "read": True, "update": False, "delete": False},
+                    "orders": {"create": False, "read": True, "update": True, "delete": False},
+                    "users": {"create": True, "read": True, "update": False, "delete": False},
+                },
+            },
+        )
+        assert new_role.status_code == 200
+        role_id = new_role.json()["id"]
+        assert new_role.json()["permissions"]["orders"]["update"] is True
+        assert new_role.json()["permissions"]["orders"]["delete"] is False
+
+        # 3. Update permission role
+        upd_role = client.put(
+            f"/api/v1/roles/{role_id}",
+            json={
+                "name": "Quality Control",
+                "description": "Cek kualitas & hapus order salah",
+                "permissions": {
+                    "dashboard": {"create": False, "read": True, "update": False, "delete": False},
+                    "orders": {"create": False, "read": True, "update": True, "delete": True},
+                },
+            },
+        )
+        assert upd_role.status_code == 200
+        assert upd_role.json()["permissions"]["orders"]["delete"] is True
+
+        # 4. Tambah user baru dengan role tersebut & tes login membawa permissions
+        new_user = client.post(
+            "/api/v1/users",
+            json={
+                "username": "qc_user",
+                "email": "qc@firaza.id",
+                "full_name": "Budi QC",
+                "password": "qc123",
+                "role": "Quality Control",
+            },
+        )
+        assert new_user.status_code == 200
+        user_id = new_user.json()["id"]
+
+        login_res = client.post("/api/v1/auth/login", json={"username": "qc_user", "password": "qc123"})
+        assert login_res.status_code == 200
+        assert login_res.json()["user"]["role"] == "Quality Control"
+        assert login_res.json()["user"]["permissions"]["orders"]["delete"] is True
+
+        # 4a. User dapat memperbarui profil & password sendiri di /api/v1/auth/profile
+        wrong_pw = client.put(
+            "/api/v1/auth/profile",
+            json={
+                "user_id": user_id,
+                "username": "qc_user",
+                "email": "qc_new@firaza.id",
+                "full_name": "Budi Santoso QC",
+                "current_password": "salah",
+                "new_password": "qc_baru_999",
+            },
+        )
+        assert wrong_pw.status_code == 400
+
+        ok_profile = client.put(
+            "/api/v1/auth/profile",
+            json={
+                "user_id": user_id,
+                "username": "qc_user",
+                "email": "qc_new@firaza.id",
+                "full_name": "Budi Santoso QC",
+                "current_password": "qc123",
+                "new_password": "qc_baru_999",
+            },
+        )
+        assert ok_profile.status_code == 200
+        assert ok_profile.json()["user"]["email"] == "qc_new@firaza.id"
+        assert ok_profile.json()["user"]["role"] == "Quality Control"
+        assert client.post("/api/v1/auth/login", json={"username": "qc_user", "password": "qc_baru_999"}).status_code == 200
+
+        # 4b. Pastikan role akun admin utama tidak bisa diturunkan dari Super Admin
+        admin_downgrade = client.put(
+            "/api/v1/users/1",
+            json={
+                "username": "admin",
+                "email": "admin@firaza.id",
+                "full_name": "Admin Firaza",
+                "role": "Production Lead",
+            },
+        )
+        assert admin_downgrade.status_code == 400
+
+        # 5. Hapus user & hapus role custom
+        assert client.delete(f"/api/v1/users/{user_id}").status_code == 200
+        assert client.delete(f"/api/v1/roles/{role_id}").status_code == 200

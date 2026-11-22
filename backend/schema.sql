@@ -3,6 +3,15 @@
 -- Kompatibel dengan PostgreSQL, MySQL, dan SQLite
 -- ============================================================================
 
+CREATE TABLE IF NOT EXISTS roles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(60) NOT NULL UNIQUE,
+    description VARCHAR(255),
+    permissions_json TEXT NOT NULL DEFAULT '{}',
+    is_system BOOLEAN DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username VARCHAR(60) NOT NULL UNIQUE,

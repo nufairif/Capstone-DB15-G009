@@ -11,6 +11,8 @@ from routers import (
     customers_router,
     orders_router,
     ai_router,
+    users_router,
+    roles_router,
 )
 
 
@@ -45,6 +47,8 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(stats_router, prefix="/api/v1")
 app.include_router(customers_router, prefix="/api/v1")
 app.include_router(orders_router, prefix="/api/v1")
+app.include_router(users_router, prefix="/api/v1")
+app.include_router(roles_router, prefix="/api/v1")
 app.include_router(ai_router)
 
 # Dukungan rute /api/... (backward-compatibility)
@@ -52,3 +56,5 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(customers_router, prefix="/api")
 app.include_router(orders_router, prefix="/api")
+app.include_router(users_router, prefix="/api")
+app.include_router(roles_router, prefix="/api")

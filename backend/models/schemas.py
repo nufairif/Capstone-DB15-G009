@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -50,4 +50,42 @@ class RAGQueryPayload(BaseModel):
 class LoginPayload(BaseModel):
     username: str = Field(..., min_length=2)
     password: str = Field(..., min_length=3)
+
+
+class PagePermissionPayload(BaseModel):
+    create: bool = False
+    read: bool = False
+    update: bool = False
+    delete: bool = False
+
+
+class RolePayload(BaseModel):
+    name: str = Field(..., min_length=2, max_length=60)
+    description: Optional[str] = ""
+    permissions: Dict[str, PagePermissionPayload] = Field(default_factory=dict)
+
+
+class UserCreatePayload(BaseModel):
+    username: str = Field(..., min_length=2, max_length=60)
+    email: str = Field(..., min_length=3, max_length=120)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    password: str = Field(..., min_length=3)
+    role: str = Field(..., min_length=2, max_length=60)
+
+
+class UserUpdatePayload(BaseModel):
+    username: str = Field(..., min_length=2, max_length=60)
+    email: str = Field(..., min_length=3, max_length=120)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    password: Optional[str] = None
+    role: str = Field(..., min_length=2, max_length=60)
+
+
+class ProfileUpdatePayload(BaseModel):
+    user_id: int
+    username: str = Field(..., min_length=2, max_length=60)
+    email: str = Field(..., min_length=3, max_length=120)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    current_password: Optional[str] = None
+    new_password: Optional[str] = None
 

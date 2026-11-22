@@ -51,6 +51,7 @@ export default function DashboardView({
           orders={orders}
           setActiveTab={setActiveTab}
           handleStartEditOrder={handleStartEditOrder}
+          isProduksi={isProduksi}
         />
       </div>
 
