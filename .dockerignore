@@ -1,0 +1,37 @@
+# Git & editor
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Env lokal & cache test (env runtime disuntikkan lewat docker-compose)
+.env
+frontend/.env.local
+.pytest_cache
+**/.pytest_cache
+**/__pycache__
+**/*.pyc
+venv
+.venv
+env
+ENV
+
+# Build & dependencies frontend
+frontend/node_modules
+frontend/.next
+frontend/dist
+
+# Data lokal & indeks vektor (disimpan di Docker volumes)
+backend/firaza_orders.db*
+ai-engine/models/chroma_db
+
+# Notebook sementara & dokumen presentasi non-runtime
+ai.ipynb
+*.pptx
+*.docx
+DAFTAR_PERBAIKAN_PROYEK.md
+DAMPAK_BISNIS_DAN_OPERASIONAL_FIRAZA.md
+MATERI_PRESENTASI_FIRAZA.md
+REKAP_DISKUSI_ADVISOR.md

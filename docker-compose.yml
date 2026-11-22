@@ -1,0 +1,47 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: firaza-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      SQLITE_DB_PATH: /app/data/firaza_orders.db
+      CHROMA_PERSIST_DIR: /app/ai-engine/models/chroma_db
+    volumes:
+      # Mount .env agar fitur auto-sync LLM_BASE_URL tetap berjalan saat .env di VPS diubah
+      - ./.env:/app/.env:ro
+      - firaza_sqlite_data:/app/data
+      - firaza_chroma_data:/app/ai-engine/models/chroma_db
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # Kosong "" agar request browser memakai path relatif (/api/v1/...) yang diproxy ke service backend
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-}
+        BACKEND_INTERNAL_URL: http://backend:8000
+    container_name: firaza-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  firaza_sqlite_data:
+  firaza_chroma_data:

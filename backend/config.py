@@ -4,7 +4,6 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent
-DB_PATH = BASE_DIR / "firaza_orders.db"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 
 # Muat environment variables dari root .env jika tersedia
@@ -16,6 +15,8 @@ try:
         load_dotenv(env_file, override=True)
 except ImportError:
     pass
+
+DB_PATH = Path(os.getenv("SQLITE_DB_PATH", str(BASE_DIR / "firaza_orders.db")))
 
 # Hubungkan dengan modul Generative AI & System 1 di folder ai-engine
 CAPSTONE_AI_DIR = ROOT_DIR / "ai-engine"
